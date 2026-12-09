@@ -21,6 +21,7 @@ class RegistroAsistencia(models.Model):
     ESTADO_CHOICES = [
         ('PUNTUAL', 'Puntual'),
         ('TARDANZA', 'Tardanza'),
+        ('FALTA', 'Falta'),
         ('ANULADO', 'Anulado por suplantación'),
     ]
 
@@ -32,3 +33,22 @@ class RegistroAsistencia(models.Model):
 
     def __str__(self):
         return f"{self.estudiante.dni} - {self.fecha_hora.strftime('%Y-%m-%d %H:%M:%S')}"
+
+
+class ControlAsistenciaDiaria(models.Model):
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE)
+    fecha = models.DateField()
+    registro = models.OneToOneField(
+        RegistroAsistencia,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('estudiante', 'fecha'),
+                name='unique_attendance_per_student_day',
+            ),
+        ]

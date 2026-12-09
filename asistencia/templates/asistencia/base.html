@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Control de asistencia | I.E. 7224{% endblock %}</title>
+    <style>
+        :root {
+            font-family: Arial, sans-serif;
+            color: #1d2b28;
+            background: #f3f6f5;
+            font-synthesis: none;
+            text-rendering: optimizeLegibility;
+            --green: #004d40;
+            --green-light: #e8f2ef;
+            --ink-muted: #61716d;
+            --border: #dce5e2;
+            --surface: #fff;
+            --shadow: 0 2px 8px rgba(13, 47, 39, .07);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; }
+        a, button, input, select { font: inherit; }
+        button, a { -webkit-tap-highlight-color: transparent; }
+        a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, abbr:focus-visible {
+            outline: 3px solid #e6a700;
+            outline-offset: 3px;
+        }
+        .app-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+        .sidebar {
+            position: sticky;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 26px 18px 18px;
+            color: #eaf3f0;
+            background: #103f37;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 28px; color: inherit; text-decoration: none; }
+        .brand-mark {
+            display: grid;
+            width: 42px;
+            height: 42px;
+            place-items: center;
+            border-radius: 12px;
+            color: #103f37;
+            background: #d7eee6;
+            font-size: 13px;
+            font-weight: 800;
+        }
+        .brand-name { font-size: 14px; font-weight: 700; letter-spacing: .03em; }
+        .brand-name small { display: block; margin-top: 4px; color: #bdd2cc; font-size: 12px; font-weight: 400; letter-spacing: 0; }
+        .nav-caption { margin: 0 10px 10px; color: #a9c5bd; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+        .side-nav { display: grid; gap: 6px; }
+        .side-link {
+            display: flex;
+            min-height: 44px;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: #d5e5e0;
+            font-size: 14px;
+            text-decoration: none;
+        }
+        .side-link:hover { color: #fff; background: rgba(255, 255, 255, .09); }
+        .side-link.active { color: #123f37; background: #e3f1ec; font-weight: 700; }
+        .side-icon { display: grid; width: 20px; place-items: center; font-size: 17px; }
+        .sidebar-footer { margin-top: auto; padding: 14px 12px; border: 1px solid rgba(226, 242, 236, .18); border-radius: 10px; }
+        .local-status { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #8ed5ae; }
+        .sidebar-footer small { display: block; margin: 7px 0 0 16px; color: #bdd2cc; line-height: 1.4; }
+        .workspace { min-width: 0; padding: 30px clamp(20px, 3.2vw, 48px) 20px; }
+        .page-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 26px; }
+        .eyebrow { margin: 0 0 7px; color: var(--green); font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+        .page-header h1 { margin: 0; color: #18342e; font-size: clamp(24px, 3vw, 30px); line-height: 1.2; }
+        .page-subtitle { margin: 7px 0 0; color: var(--ink-muted); font-size: 14px; }
+        .header-actions { display: flex; align-items: center; gap: 10px; }
+        .content { width: 100%; max-width: 1400px; margin: 0 auto; }
+        .page-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; color: var(--ink-muted); font-size: 12px; }
+        .message { margin: 0 0 14px; padding: 12px 15px; border: 1px solid #c9ded7; border-left: 4px solid var(--green); border-radius: 7px; background: var(--surface); }
+        .message.error { border-left-color: #b3261e; color: #7d1717; }
+        .message.success { border-left-color: #25804c; color: #1c5d38; }
+        abbr[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+        @media (max-width: 780px) {
+            .app-shell { grid-template-columns: 1fr; }
+            .sidebar { position: static; height: auto; padding: 14px 18px; }
+            .brand { padding: 0 4px 14px; }
+            .nav-caption, .sidebar-footer { display: none; }
+            .side-nav { display: flex; gap: 7px; overflow-x: auto; }
+            .side-link { min-height: 40px; flex: 0 0 auto; padding: 8px 11px; }
+            .workspace { padding: 22px 18px; }
+        }
+        @media (max-width: 560px) {
+            .page-header { align-items: flex-start; flex-direction: column; margin-bottom: 20px; }
+            .header-actions { width: 100%; }
+            .header-actions > * { flex: 1; text-align: center; }
+            .page-footer { flex-direction: column; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="{% url 'dashboard' %}">
+                <span class="brand-mark" aria-hidden="true">7224</span>
+                <span class="brand-name">ASISTENCIA<small>I.E. N.º 7224</small></span>
+            </a>
+            <p class="nav-caption">MENÚ PRINCIPAL</p>
+            <nav class="side-nav" aria-label="Navegación principal">
+                <a class="side-link {% block registro_activo %}{% endblock %}" href="{% url 'pantalla_registro' %}" {% block registro_actual %}{% endblock %}>
+                    <span class="side-icon" aria-hidden="true">⌂</span>Registro en puerta
+                </a>
+                <a class="side-link {% block dashboard_activo %}{% endblock %}" href="{% url 'dashboard' %}" {% block dashboard_actual %}{% endblock %}>
+                    <span class="side-icon" aria-hidden="true">▦</span>Métricas
+                </a>
+                <a class="side-link" href="{% url 'dashboard' %}#reporte">
+                    <span class="side-icon" aria-hidden="true">▤</span>Reportes
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="local-status"><span class="status-dot" aria-hidden="true"></span>Datos locales</div>
+                <small>El registro funciona sin Internet. Sincroniza al reconectarte.</small>
+            </div>
+        </aside>
+
+        <div class="workspace">
+            <header class="page-header">
+                <div>
+                    <p class="eyebrow">CONTROL ESCOLAR · I.E. 7224</p>
+                    <h1>{% block page_title %}{% endblock %}</h1>
+                    <p class="page-subtitle">{% block page_subtitle %}{% endblock %}</p>
+                </div>
+                <div class="header-actions">{% block header_actions %}{% endblock %}</div>
+            </header>
+
+            {% if messages %}
+                <div aria-live="polite" aria-atomic="true">
+                    {% for message in messages %}
+                        <p class="message {{ message.tags }}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <main class="content">{% block content %}{% endblock %}</main>
+            <footer class="page-footer">
+                <span>Sistema de control de asistencia</span>
+                <span>Requisitos y trazabilidad · SEM 12–14</span>
+            </footer>
+        </div>
+    </div>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>
