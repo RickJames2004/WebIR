@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 from django.contrib.auth.models import User
 
 class Estudiante(models.Model):
@@ -7,7 +8,7 @@ class Estudiante(models.Model):
     apellidos = models.CharField(max_length=100)
     grado = models.CharField(max_length=10)   # Ej: "3.º"
     seccion = models.CharField(max_length=5)   # Ej: "B"
-    foto = models.ImageField(upload_to='estudiantes/')
+    foto = models.ImageField(upload_to='estudiantes/', blank=True)
     activo = models.BooleanField(default=True)
 
     def __str__(self):
@@ -15,7 +16,6 @@ class Estudiante(models.Model):
 
 class RegistroAsistencia(models.Model):
     METODO_CHOICES = [
-        ('BARRAS', 'Código de barras'),
         ('DNI', 'DNI digitado'),
     ]
     ESTADO_CHOICES = [
@@ -27,7 +27,7 @@ class RegistroAsistencia(models.Model):
 
     estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name='asistencias')
     fecha_hora = models.DateTimeField(auto_now_add=True)
-    metodo = models.CharField(max_length=10, choices=METODO_CHOICES, default='BARRAS')
+    metodo = models.CharField(max_length=3, choices=METODO_CHOICES, default='DNI')
     estado = models.CharField(max_length=10, choices=ESTADO_CHOICES, default='PUNTUAL')
     supervisor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
 

@@ -3,5 +3,6 @@ from django.urls import include, path
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('media/<path:ruta>', asistencia_views.media_protegida, name='media_protegida'),
     path('', include('asistencia.urls')),
 ]

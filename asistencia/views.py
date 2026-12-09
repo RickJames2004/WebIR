@@ -132,6 +132,8 @@ def confirmar_ingreso(request):
 
         if accion == 'falta':
             estado = 'FALTA'
+        elif hora_actual <= HORA_PUNTUAL_LIMITE:
+            estado = 'PUNTUAL'
         else:
             hora_actual = timezone.localtime().time()
             estado = 'PUNTUAL' if hora_actual <= time(8, 0, 0) else 'TARDANZA'
@@ -146,7 +148,32 @@ def confirmar_ingreso(request):
         control.save(update_fields=['registro'])
     return JsonResponse({'success': True, 'estado': estado})
 
-# --- Panel de Métricas y Reportes ---
+    try:
+        with transaction.atomic():
+            estudiante = Estudiante.objects.select_for_update().get(
+                dni=dni,
+                activo=True,
+            )
+            hoy = timezone.localdate()
+            if RegistroAsistencia.objects.filter(
+                estudiante=estudiante,
+                fecha_hora__date=hoy,
+            ).exists():
+                return JsonResponse({
+                    'success': False,
+                    'mensaje': 'Este estudiante ya tiene un registro para hoy.'
+                }, status=409)
+            RegistroAsistencia.objects.create(
+                estudiante=estudiante,
+                metodo=metodo,
+                estado=estado,
+                supervisor=request.user
+            )
+    except IntegrityError:
+        return JsonResponse({
+            'success': False,
+            'mensaje': 'No se pudo guardar el registro. Inténtelo nuevamente.'
+        }, status=409)
 
 @login_required
 def dashboard(request):
@@ -181,38 +208,105 @@ def dashboard(request):
     inasistencias_hoy = max(0, total_estudiantes - asistencias_hoy)
     porcentaje_asistencia = round((asistencias_hoy / total_estudiantes * 100), 1) if total_estudiantes > 0 else 0
 
-    # 4. Obtener estudiantes con faltas registradas de esa selección
-    estudiantes_con_faltas = estudiantes.annotate(
-        total_faltas=Count('asistencias', filter=Q(asistencias__estado='FALTA'))
-    ).order_by('-total_faltas')[:10]
 
-    # 5. Obtener listas únicas de grados y secciones para llenar los <select>
-    grados_disp = Estudiante.objects.filter(activo=True).values_list('grado', flat=True).distinct().order_by('grado')
-    secciones_disp = Estudiante.objects.filter(activo=True).values_list('seccion', flat=True).distinct().order_by('seccion')
+# --- Panel de Métricas y Reportes ---
 
+@director_requerido
+def dashboard(request):
+    try:
+        rango = int(request.GET.get('rango', 14))
+    except ValueError:
+        rango = 14
+    rango = rango if rango in (7, 14, 30) else 14
+    grado = request.GET.get('grado', '').strip()
+    seccion = request.GET.get('seccion', '').strip()
+    hoy = timezone.localdate()
+    inicio = hoy - timedelta(days=rango - 1)
+    registros = RegistroAsistencia.objects.filter(
+        fecha_hora__gte=timezone.make_aware(datetime.combine(inicio, time.min)),
+        fecha_hora__lt=timezone.make_aware(datetime.combine(hoy + timedelta(days=1), time.min)),
+    ).exclude(estado='ANULADO')
+    if grado:
+        registros = registros.filter(estudiante__grado=grado)
+    if seccion:
+        registros = registros.filter(estudiante__seccion=seccion)
+    estados = {row['estado']: row['total'] for row in registros.values('estado').annotate(total=Count('id'))}
+    total = sum(estados.values())
+    validos = estados.get('PUNTUAL', 0) + estados.get('TARDANZA', 0) + estados.get('FALTA', 0)
+    asistencia_promedio = round(
+        (estados.get('PUNTUAL', 0) + estados.get('TARDANZA', 0)) * 100 / validos, 1
+    ) if validos else 0
+    diarios = list(registros.annotate(dia=TruncDate('fecha_hora')).values('dia').annotate(
+        puntual=Count('id', filter=Q(estado='PUNTUAL')),
+        tardanza=Count('id', filter=Q(estado='TARDANZA')),
+        falta=Count('id', filter=Q(estado='FALTA')),
+    ).order_by('dia'))
+    por_seccion = list(registros.filter(estado='FALTA').values(
+        'estudiante__grado', 'estudiante__seccion'
+    ).annotate(total=Count('id')).order_by('estudiante__grado', 'estudiante__seccion'))
+    por_dia_semana = list(registros.filter(estado='TARDANZA').annotate(
+        dia=TruncDate('fecha_hora')
+    ).values('dia').annotate(total=Count('id')).order_by('dia'))
+    alertas = list(registros.filter(estado__in=['FALTA', 'TARDANZA']).values(
+        'estudiante_id', 'estudiante__dni', 'estudiante__nombres',
+        'estudiante__apellidos', 'estudiante__grado', 'estudiante__seccion',
+    ).annotate(
+        total=Count('id'),
+        ultimo_dia=Max('fecha_hora', filter=Q(estado='FALTA')),
+    ).order_by('-total')[:10])
+    for alerta in alertas:
+        alerta['ultimo_dia'] = (
+            timezone.localtime(alerta['ultimo_dia']).date().isoformat()
+            if alerta['ultimo_dia'] else hoy.isoformat()
+        )
     contexto = {
-        'total_estudiantes': total_estudiantes,
-        'asistencias_hoy': asistencias_hoy,
-        'tardanzas_hoy': tardanzas_hoy,
-        'inasistencias_hoy': inasistencias_hoy,
-        'porcentaje_asistencia': porcentaje_asistencia,
-        'estudiantes_con_faltas': estudiantes_con_faltas,
-        'grados_disponibles': grados_disp,
-        'secciones_disponibles': secciones_disp,
-        'grado_seleccionado': grado_filtro,
-        'seccion_seleccionada': seccion_filtro,
+        'total_estudiantes': Estudiante.objects.filter(activo=True).count(),
+        'grados_disponibles': Estudiante.objects.filter(activo=True).values_list('grado', flat=True).distinct().order_by('grado'),
+        'secciones_disponibles': Estudiante.objects.filter(activo=True).values_list('seccion', flat=True).distinct().order_by('seccion'),
+        'rango': rango, 'grado': grado, 'seccion': seccion,
+        'asistencia_promedio': asistencia_promedio,
+        'total_faltas': estados.get('FALTA', 0),
+        'total_tardanzas': estados.get('TARDANZA', 0),
+        'alertas': alertas,
+        'grafica_diaria': json.dumps([
+            {'dia': row['dia'].isoformat(), 'porcentaje': round(
+                (row['puntual'] + row['tardanza']) * 100 / (row['puntual'] + row['tardanza'] + row['falta']), 1
+            ) if row['puntual'] + row['tardanza'] + row['falta'] else 0}
+            for row in diarios
+        ]),
+        'grafica_secciones': json.dumps(por_seccion),
+        'grafica_estados': json.dumps({
+            'Puntual': estados.get('PUNTUAL', 0),
+            'Tardanza': estados.get('TARDANZA', 0),
+            'Falta': estados.get('FALTA', 0),
+        }),
+        'grafica_semana': json.dumps([
+            {'dia': row['dia'].strftime('%A'), 'total': row['total']} for row in por_dia_semana
+        ]),
     }
     return render(request, 'asistencia/dashboard.html', contexto)
 
 @login_required
 def exportar_reporte_csv(request):
     response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="reporte_asistencia.csv"'
+    fecha = request.GET.get('fecha')
+    if fecha:
+        fecha = _fecha_solicitada(fecha)
+        inicio, fin = _rango_dia(fecha)
+        registros = RegistroAsistencia.objects.filter(
+            fecha_hora__gte=inicio,
+            fecha_hora__lt=fin,
+        )
+        nombre = f'reporte_asistencia_{fecha.isoformat()}.csv'
+    else:
+        registros = RegistroAsistencia.objects.all()
+        nombre = 'reporte_asistencia.csv'
+    response['Content-Disposition'] = f'attachment; filename="{nombre}"'
     
     writer = csv.writer(response)
     writer.writerow(['DNI', 'Apellidos', 'Nombres', 'Grado', 'Seccion', 'Fecha y Hora', 'Estado', 'Metodo'])
     
-    registros = RegistroAsistencia.objects.select_related('estudiante').all().order_by('-fecha_hora')
+    registros = registros.select_related('estudiante').order_by('-fecha_hora')
     for reg in registros:
         writer.writerow([
             reg.estudiante.dni,
