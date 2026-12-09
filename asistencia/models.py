@@ -34,26 +34,21 @@ class RegistroAsistencia(models.Model):
     def __str__(self):
         return f"{self.estudiante.dni} - {self.fecha_hora.strftime('%Y-%m-%d %H:%M:%S')}"
 
-    class Meta:
-        indexes = [
-            models.Index(fields=['fecha_hora'], name='asist_reg_fecha_idx'),
-            models.Index(fields=['estudiante', 'fecha_hora'], name='asist_reg_estud_fecha_idx'),
-        ]
 
-
-class CorreccionAsistencia(models.Model):
-    registro = models.ForeignKey(
+class ControlAsistenciaDiaria(models.Model):
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE)
+    fecha = models.DateField()
+    registro = models.OneToOneField(
         RegistroAsistencia,
-        on_delete=models.PROTECT,
-        related_name='correcciones',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
     )
-    estado_anterior = models.CharField(max_length=10, blank=True)
-    estado_nuevo = models.CharField(max_length=10)
-    motivo = models.CharField(max_length=200)
-    usuario = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name='correcciones_asistencia',
-    )
-    fecha_hora = models.DateTimeField(auto_now_add=True)
-    ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('estudiante', 'fecha'),
+                name='unique_attendance_per_student_day',
+            ),
+        ]

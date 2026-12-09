@@ -16,3 +16,8 @@ media/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Credenciales locales
+.env
+.env.*
+!.env.example

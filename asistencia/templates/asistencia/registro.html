@@ -1,162 +1,184 @@
-<!DOCTYPE html>
-{% load static %}
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Módulo de Registro - I.E. 7224</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'global.css' %}">
-</head>
-<body>
+{% extends "asistencia/base.html" %}
 
-    <!-- Barra superior (móvil) -->
-        {% include "asistencia/_sidebar.html" with activo="registro" %}
+{% block title %}Registro de asistencia | I.E. 7224{% endblock %}
+{% block registro_activo %}active{% endblock %}
+{% block registro_actual %}aria-current="page"{% endblock %}
+{% block page_title %}Registro en puerta{% endblock %}
+{% block page_subtitle %}Busca al estudiante y confirma su identidad antes de registrar.{% endblock %}
 
-    <main class="contenido">
-        <div class="pagina-cab">
-            <div>
-                <h1>Registro de ingreso</h1>
-                <p>Módulo de puerta</p>
+{% block extra_head %}
+    <style>
+        .entry-grid { display: grid; grid-template-columns: minmax(280px, .9fr) minmax(0, 1.1fr); gap: 18px; }
+        .entry-card { min-width: 0; padding: 22px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+        .entry-card h2 { margin: 0 0 9px; color: #263d37; font-size: 18px; }
+        .entry-help { margin: 0 0 18px; color: var(--ink-muted); font-size: 14px; line-height: 1.5; }
+        .entry-card label { display: block; margin-bottom: 7px; color: #465a54; font-size: 13px; font-weight: 700; }
+        #input-dni { width: 100%; min-height: 52px; padding: 12px; border: 2px dashed var(--green); border-radius: 7px; background: #fff; color: #18342e; font-size: 22px; letter-spacing: .12em; text-align: center; }
+        #mensaje-sistema { min-height: 1.4em; margin: 10px 0 0; color: var(--ink-muted); font-size: 13px; }
+        #mensaje-sistema.error { color: #a32222; }
+        #mensaje-sistema.ok { color: #21683d; }
+        .trace-note { display: block; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e8eeec; color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
+        .profile-card { display: flex; min-height: 310px; flex-direction: column; }
+        .profile-empty { display: grid; flex: 1; place-content: center; padding: 28px 12px; color: var(--ink-muted); text-align: center; }
+        .profile-empty-mark { display: grid; width: 54px; height: 54px; place-items: center; margin: 0 auto 12px; border-radius: 50%; color: var(--green); background: var(--green-light); font-size: 24px; }
+        .profile-empty p { margin: 0; font-size: 14px; }
+        .profile-card.activo .profile-empty { display: none; }
+        #foto-estudiante { width: 130px; height: 150px; margin: 8px auto 4px; border: 1px solid var(--border); border-radius: 8px; object-fit: cover; }
+        #nombre-estudiante { margin: 8px 0 4px; color: #203d35; font-size: 20px; text-align: center; }
+        #grado-estudiante { margin: 0; color: var(--ink-muted); font-size: 14px; text-align: center; }
+        #botones-accion { display: flex; justify-content: space-between; gap: 9px; margin-top: auto; padding-top: 18px; }
+        .action-button { flex: 1; min-height: 44px; padding: 10px 8px; border: 0; border-radius: 6px; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .action-button:disabled { opacity: .6; cursor: progress; }
+        .action-confirm { background: #1976d2; }
+        .action-absence { background: #d84315; }
+        .action-cancel { background: #757575; }
+        @media (max-width: 900px) { .entry-grid { grid-template-columns: 1fr 1fr; } }
+        @media (max-width: 620px) {
+            .entry-grid { grid-template-columns: 1fr; }
+            .entry-card { padding: 18px; }
+            #botones-accion { flex-wrap: wrap; }
+            .action-button { flex: 1 1 140px; }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="entry-grid">
+        <section class="entry-card" aria-labelledby="identificacion-titulo">
+            <h2 id="identificacion-titulo">Registrar ingreso</h2>
+            <p class="entry-help">
+                Escanea el <abbr tabindex="0" title="Código leído por el escáner conectado al equipo">código de barras</abbr>
+                o digita el <abbr tabindex="0" title="Documento Nacional de Identidad; ingresa sus 8 dígitos">DNI</abbr>.
+                Presiona Enter para buscar.
+            </p>
+            <form id="form-busqueda">
+                {% csrf_token %}
+                <label for="input-dni">DNI del estudiante</label>
+                <input type="text" id="input-dni" name="dni" placeholder="74852316" maxlength="8"
+                       inputmode="numeric" pattern="[0-9]{8}" autofocus autocomplete="off" required>
+            </form>
+            <p id="mensaje-sistema" role="status" aria-live="polite" aria-atomic="true"></p>
+            <small class="trace-note">SEM 12: ingreso y verificación visual · SEM 13: confirmación · SEM 14: CU01–CU03.</small>
+        </section>
+
+        <section class="entry-card profile-card" id="panel-verificacion" aria-labelledby="verificacion-titulo" aria-live="polite">
+            <h2 id="verificacion-titulo">Verificación del estudiante</h2>
+            <div class="profile-empty">
+                <span class="profile-empty-mark" aria-hidden="true">?</span>
+                <p>Los datos y la foto aparecerán aquí al buscar el DNI.</p>
             </div>
-        </div>
+            <img id="foto-estudiante" class="hidden" src="" alt="Foto del estudiante">
+            <h3 id="nombre-estudiante"></h3>
+            <p id="grado-estudiante"></p>
+            <div id="botones-accion" class="hidden">
+                <button class="action-button action-confirm" type="button" data-action="confirmar">✔ Asistencia</button>
+                <button class="action-button action-absence" type="button" data-action="falta">⚠ Poner falta</button>
+                <button class="action-button action-cancel" type="button" data-action="anular">✖ Limpiar</button>
+            </div>
+        </section>
+    </div>
+{% endblock %}
 
-        <div class="registro-grid">
-            <!-- Panel Izquierdo: Lector -->
-            <section class="panel">
-                <h2>Registrar Ingreso</h2>
-                <p class="ayuda">Digite manualmente el DNI del estudiante</p>
-
-                <input type="text" id="input-dni" class="campo-dni" inputmode="numeric" placeholder="74852316" autofocus autocomplete="off">
-                <p id="mensaje-sistema" class="mensaje" role="alert"></p>
-            </section>
-
-            <!-- Panel Derecho: Verificación Visual -->
-            <section class="panel" id="panel-verificacion">
-                <h2>Verificación del estudiante</h2>
-                <p class="ayuda">Confirme que los datos coinciden con el alumno presente.</p>
-
-                <div class="alumno">
-                    <img id="foto-estudiante" src="" alt="Foto del estudiante">
-                    <div>
-                        <h3 id="nombre-estudiante"></h3>
-                        <p id="grado-estudiante"></p>
-                    </div>
-                </div>
-
-                <div id="botones-accion" class="acciones hidden">
-                    <button class="btn btn-confirm" onclick="enviarRegistro('confirmar')">✔ Asistencia</button>
-                    <button class="btn btn-falta" onclick="enviarRegistro('falta')">⚠ Poner falta</button>
-                    <button class="btn btn-cancel" onclick="enviarRegistro('anular')">✖ Anular / limpiar</button>
-                </div>
-            </section>
-        </div>
-    </main>
-
+{% block extra_scripts %}
     <script>
         const inputDni = document.getElementById('input-dni');
+        const statusMessage = document.getElementById('mensaje-sistema');
+        const panel = document.getElementById('panel-verificacion');
         let dniActual = '';
 
-        inputDni.addEventListener('keypress', function (e) {
-            if (e.key === 'Enter') {
-                dniActual = this.value;
-                buscarEstudiante(dniActual);
-                this.value = '';
-            }
+        document.getElementById('form-busqueda').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            await buscarEstudiante(inputDni.value.trim());
         });
 
-        function buscarEstudiante(dni) {
-            fetch(`/api/buscar_estudiante/?dni=${encodeURIComponent(dni)}`)
-                .then(response => response.json())
-                .then(data => {
-                    const mensaje = document.getElementById('mensaje-sistema');
-                    const foto = document.getElementById('foto-estudiante');
-                    const botones = document.getElementById('botones-accion');
+        document.querySelectorAll('[data-action]').forEach((button) => {
+            button.addEventListener('click', () => enviarRegistro(button.dataset.action));
+        });
 
-                    if (data.encontrado) {
-                        if (data.ya_ingreso) {
-                            mensaje.innerText = "Este estudiante ya registró su asistencia o falta hoy.";
-                            botones.classList.add('hidden');
-                        } else {
-                            mensaje.innerText = "";
-                            document.getElementById('nombre-estudiante').innerText = data.nombre_completo;
-                            document.getElementById('grado-estudiante').innerText = "Grado y sección: " + data.grado_seccion;
-                            foto.src = data.foto_url;
-                            foto.style.display = "block";
-                            botones.classList.remove('hidden');
-                        }
-                    } else {
-                        mensaje.innerText = data.mensaje;
-                        limpiarPantalla();
-                    }
-                })
-                .catch(() => {
-                    document.getElementById('mensaje-sistema').innerText =
-                        "No se pudo consultar al estudiante.";
-                    limpiarPantalla();
-                });
+        async function buscarEstudiante(dni) {
+            limpiarDatosEstudiante();
+            statusMessage.textContent = 'Buscando estudiante…';
+            try {
+                const response = await fetch(`/api/buscar_estudiante/?dni=${encodeURIComponent(dni)}`);
+                const data = await response.json();
+                if (!response.ok || !data.encontrado) {
+                    throw new Error(data.mensaje || 'No se pudo buscar al estudiante.');
+                }
+                dniActual = data.dni;
+                if (data.ya_ingreso) {
+                    throw new Error('Este estudiante ya registró su asistencia o falta hoy.');
+                }
+                document.getElementById('nombre-estudiante').textContent = data.nombre_completo;
+                document.getElementById('grado-estudiante').textContent = `Grado y sección: ${data.grado_seccion}`;
+                const foto = document.getElementById('foto-estudiante');
+                if (data.foto_url) {
+                    foto.src = data.foto_url;
+                    foto.classList.remove('hidden');
+                }
+                panel.classList.add('activo');
+                document.getElementById('botones-accion').classList.remove('hidden');
+                statusMessage.textContent = 'Verifica la identidad antes de registrar.';
+            } catch (error) {
+                statusMessage.textContent = error.message || 'No fue posible buscar al estudiante.';
+                statusMessage.classList.add('error');
+                limpiarDatosEstudiante();
+            }
         }
 
-        function enviarRegistro(accion) {
-            // Si presiona anular, no se envía nada al backend, solo se limpia la UI
+        async function enviarRegistro(accion) {
             if (accion === 'anular') {
                 limpiarPantalla();
                 return;
             }
-
-            fetch('/api/confirmar_ingreso/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': getCookie('csrftoken')
-                },
-                body: JSON.stringify({
-                    dni: dniActual,
-                    accion: accion,
-                    metodo: 'DNI'
-                })
-            })
-            .then(async response => {
+            const buttons = document.querySelectorAll('[data-action]');
+            buttons.forEach((button) => { button.disabled = true; });
+            try {
+                const response = await fetch('/api/confirmar_ingreso/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({ dni: dniActual, accion })
+                });
                 const data = await response.json();
-                if (!response.ok) {
-                    throw new Error(data.mensaje || "No se pudo guardar el registro.");
+                if (!response.ok || !data.success) {
+                    throw new Error(data.mensaje || 'No se pudo guardar el registro.');
                 }
-                return data;
-            })
-            .then(data => {
-                alert(`Registro exitoso. Estado asignado: ${data.estado}`);
-                limpiarPantalla();
-            })
-            .catch(error => {
-                document.getElementById('mensaje-sistema').innerText = error.message;
-            });
+                statusMessage.className = 'ok';
+                statusMessage.textContent = `Registro exitoso. Estado asignado: ${data.estado}.`;
+                limpiarDatosEstudiante();
+                inputDni.value = '';
+                inputDni.focus();
+            } catch (error) {
+                statusMessage.className = 'error';
+                statusMessage.textContent = error.message || 'No se pudo guardar. Intenta nuevamente.';
+            } finally {
+                buttons.forEach((button) => { button.disabled = false; });
+            }
+        }
+
+        function limpiarDatosEstudiante() {
+            document.getElementById('foto-estudiante').classList.add('hidden');
+            document.getElementById('foto-estudiante').removeAttribute('src');
+            document.getElementById('botones-accion').classList.add('hidden');
+            document.getElementById('nombre-estudiante').textContent = '';
+            document.getElementById('grado-estudiante').textContent = '';
+            panel.classList.remove('activo');
+            dniActual = '';
         }
 
         function limpiarPantalla() {
-            document.getElementById('foto-estudiante').style.display = "none";
-            document.getElementById('botones-accion').classList.add('hidden');
-            document.getElementById('nombre-estudiante').innerText = "";
-            document.getElementById('grado-estudiante').innerText = "";
-            inputDni.value = "";
+            limpiarDatosEstudiante();
+            statusMessage.textContent = '';
+            statusMessage.className = '';
+            inputDni.value = '';
             inputDni.focus();
         }
 
         function getCookie(name) {
-            let cookieValue = null;
-            if (document.cookie && document.cookie !== '') {
-                const cookies = document.cookie.split(';');
-                for (let i = 0; i < cookies.length; i++) {
-                    const cookie = cookies[i].trim();
-                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                        break;
-                    }
-                }
-            }
-            return cookieValue;
+            const cookie = document.cookie.split('; ').find((value) => value.startsWith(`${name}=`));
+            return cookie ? decodeURIComponent(cookie.substring(name.length + 1)) : '';
         }
     </script>
-</body>
-</html>
+{% endblock %}
